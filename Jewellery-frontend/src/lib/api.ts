@@ -1,7 +1,7 @@
 // src/lib/api.ts
 // Centralized API utility — all calls to the backend go through here
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -20,6 +20,7 @@ export interface GalleryItem {
   index: number;
   name: string;
   subtitle: string;
+  imageUrl?: string | null;
   bgColor: string;
   darkPendant: boolean;
   isActive: boolean;
@@ -38,13 +39,25 @@ export interface Order {
   customerName: string;
   customerEmail: string;
   customerPhone: string | null;
+  street?: string | null;
+  city?: string | null;
+  state?: string | null;
+  pincode?: string | null;
+  country?: string | null;
+  paymentType?: string;
+  paymentStatus?: string;
   location: string;
   latitude: number | null;
   longitude: number | null;
   engraving: string | null;
+  mapStyle?: string | null;
+  mapZoom?: number | null;
+  designImageUrl?: string | null;
+  previewImage?: string | null;
   productId: number;
   product: Pick<Product, 'name' | 'sizeLabel' | 'priceInr'>;
   status: OrderStatus;
+  quantity?: number;
   totalInr: number;
   createdAt: string;
 }
@@ -61,11 +74,23 @@ export interface CreateOrderPayload {
   customerName: string;
   customerEmail: string;
   customerPhone?: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  country?: string;
+  paymentType?: string;
+  addressId?: number;
   location: string;
   latitude?: number;
   longitude?: number;
   engraving?: string;
   productId: number;
+  quantity?: number;
+  mapStyle?: string;
+  mapZoom?: number;
+  designImageUrl?: string;
+  previewImage?: string;
 }
 
 // ── API functions ─────────────────────────────────────────────────────────────
@@ -73,8 +98,17 @@ export interface CreateOrderPayload {
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   let res: Response;
   try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('token');
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+    }
+
     res = await fetch(`${API_URL}${path}`, {
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...headers, ...(options?.headers as any) },
       ...options,
     });
   } catch {

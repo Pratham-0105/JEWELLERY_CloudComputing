@@ -11,12 +11,20 @@ function GalleryCard({ item }: { item: GalleryItem }) {
     <article className="gallery-card">
       <div
         className="gallery-image"
-        style={{ background: item.bgColor }}
+        style={{ background: item.bgColor, position: 'relative', overflow: 'hidden' }}
       >
-        <div className={`gallery-pendant${item.darkPendant ? ' dark' : ''}`}>
-          <div className="small-hole" />
-          <div className="small-terrain" />
-        </div>
+        {item.imageUrl ? (
+          <img
+            src={item.imageUrl}
+            alt={item.name}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s ease' }}
+          />
+        ) : (
+          <div className={`gallery-pendant${item.darkPendant ? ' dark' : ''}`}>
+            <div className="small-hole" />
+            <div className="small-terrain" />
+          </div>
+        )}
       </div>
       <div className="gallery-info">
         <span>{indexStr}</span>

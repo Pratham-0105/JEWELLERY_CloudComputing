@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>customers</id>
+    <name>Customers</name>
+    <summary>Client Profiles, Custom Map Designs &amp; Order Histories</summary>
+    <description><![CDATA[Interactive Client & Order Intelligence Portal for Terrain Jewellery Atelier. Inspect client profiles, custom map pendant designs, fulfillment tracking, and full payment histories.]]></description>
+    <version>1.0.1</version>
+    <licence>agpl</licence>
+    <author>Terrain Jewellery Atelier</author>
+    <namespace>Customers</namespace>
+    <category>organization</category>
+    <dependencies>
+        <nextcloud min-version="28" max-version="30"/>
+    </dependencies>
+    <navigations>
+        <navigation>
+            <name>Customers</name>
+            <route>customers.page.index</route>
+            <icon>customers.svg</icon>
+            <order>11</order>
+        </navigation>
+    </navigations>
+</info>

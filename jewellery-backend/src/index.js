@@ -9,17 +9,29 @@ const productsRouter = require('./routes/products');
 const galleryRouter = require('./routes/gallery');
 const faqRouter = require('./routes/faq');
 const ordersRouter = require('./routes/orders');
+const authRouter = require('./routes/auth');
+const usersRouter = require('./routes/users');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
+const path = require('path');
+const fs = require('fs');
+
+// Ensure uploads directory exists
+const uploadsDir = path.join(__dirname, '../public/uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
 // ── Middleware ────────────────────────────────────────────────────────────────
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: true,
   credentials: true,
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use('/uploads', express.static(uploadsDir));
 
 // ── Health Check ──────────────────────────────────────────────────────────────
 app.get('/', (req, res) => {
@@ -40,6 +52,8 @@ app.use('/api/products', productsRouter);
 app.use('/api/gallery', galleryRouter);
 app.use('/api/faq', faqRouter);
 app.use('/api/orders', ordersRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/users', usersRouter);
 
 // ── 404 Handler ───────────────────────────────────────────────────────────────
 app.use((req, res) => {
@@ -55,6 +69,10 @@ app.use((err, req, res, _next) => {
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
+const { syncOrdersFromDeck, syncAllUsersToNextcloud } = require('./services/nextcloud');
+
 app.listen(PORT, () => {
   console.log('');
   console.log('  ✨ Terrain Jewellery API');
@@ -67,4 +85,13 @@ app.listen(PORT, () => {
   console.log(`    GET  http://localhost:${PORT}/api/faq`);
   console.log(`    POST http://localhost:${PORT}/api/orders`);
   console.log('');
+
+  // Initial Nextcloud Deck Sync & User Accounts Sync
+  syncOrdersFromDeck(prisma).catch(() => {});
+  syncAllUsersToNextcloud(prisma).catch(() => {});
+
+  // 5-second background sync interval for live Deck status
+  setInterval(() => {
+    syncOrdersFromDeck(prisma).catch(() => {});
+  }, 5000);
 });

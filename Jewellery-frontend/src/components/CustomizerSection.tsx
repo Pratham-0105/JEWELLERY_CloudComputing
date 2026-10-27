@@ -27,6 +27,10 @@ interface CustomizerSectionProps {
     engraving?: string;
     productId: number;
     priceInr: number;
+    mapStyle?: string;
+    mapZoom?: number;
+    designImageUrl?: string;
+    previewImage?: string;
   }) => void;
 }
 
@@ -568,6 +572,19 @@ export default function CustomizerSection({ products, onOpenOrderModal }: Custom
   // Place order handler
   const handleProceedOrder = () => {
     if (!selectedProduct) return;
+    const currentStyle = MAP_STYLES.find((s) => s.id === activeStyleId);
+    const tileUrl = getStaticTileUrl(selectedLocation.lat, selectedLocation.lng, currentZoom, activeStyleId);
+
+    let snapshot: string | undefined = undefined;
+    try {
+      if (pendantCanvasRef.current) {
+        snapshot = pendantCanvasRef.current.toDataURL('image/jpeg', 0.85);
+      }
+    } catch {
+      // CORS tainted canvas fallback
+      snapshot = undefined;
+    }
+
     onOpenOrderModal({
       location: selectedLocation.name,
       latitude: selectedLocation.lat,
@@ -575,6 +592,10 @@ export default function CustomizerSection({ products, onOpenOrderModal }: Custom
       engraving: engravingText.trim() || undefined,
       productId: selectedProduct.id,
       priceInr: selectedProduct.priceInr,
+      mapStyle: currentStyle ? currentStyle.name : activeStyleId,
+      mapZoom: currentZoom,
+      designImageUrl: tileUrl,
+      previewImage: snapshot || tileUrl,
     });
   };
 

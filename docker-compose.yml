@@ -1,0 +1,139 @@
+services:
+  # ── PostgreSQL Database ────────────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: jewellery_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: jewellery_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d jewellery_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Express Backend API ────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./jewellery-backend
+      dockerfile: Dockerfile
+    container_name: jewellery_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:password@db:5432/jewellery_db
+      PORT: 4000
+      FRONTEND_URL: http://localhost:3000
+      # Nextcloud integration env vars
+      NEXTCLOUD_URL: http://nextcloud:80
+      NEXTCLOUD_USER: admin
+      NEXTCLOUD_PASSWORD: admin123
+    env_file:
+      - ./jewellery-backend/.env
+    volumes:
+      - ./jewellery-backend/src:/app/src
+      - ./jewellery-backend/prisma:/app/prisma
+      - ./jewellery-backend/public:/app/public
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── Next.js Frontend ──────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./jewellery-frontend
+      dockerfile: Dockerfile
+    container_name: jewellery_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NEXT_PUBLIC_API_URL: ""
+      INTERNAL_BACKEND_URL: http://backend:4000/api/:path*
+    volumes:
+      - ./jewellery-frontend/src:/app/src
+    ports:
+      - "3000:3000"
+
+  # ── Nextcloud Database (MySQL 8 — more stable on macOS Docker Desktop) ─────
+  nextcloud_db:
+    image: mysql:8.0
+    container_name: nextcloud_db
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: nextcloud123
+    volumes:
+      - nextcloud_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── Nextcloud ─────────────────────────────────────────────────────────────
+  nextcloud:
+    image: nextcloud:28
+    container_name: nextcloud
+    restart: unless-stopped
+    depends_on:
+      nextcloud_db:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: nextcloud_db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: nextcloud123
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: admin123
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost nextcloud 10.190.221.49 *.trycloudflare.com *.ngrok-free.app *
+      TRUSTED_PROXIES: 172.16.0.0/12 192.168.0.0/16 10.0.0.0/8
+    volumes:
+      - nextcloud_data:/var/www/html
+      - ./nextcloud-app-customers:/var/www/html/custom_apps/customers
+      - ./nextcloud-app-gallery:/var/www/html/custom_apps/gallery
+    ports:
+      - "8080:80"
+
+  # ── Cloudflare Tunnel (Store Frontend Website) ────────────────────────────
+  store_tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: store_tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://frontend:3000
+    depends_on:
+      - frontend
+
+  # ── Cloudflare Tunnel (Nextcloud Portal) ──────────────────────────────────
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: nextcloud_tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://nextcloud:80
+    depends_on:
+      - nextcloud
+
+volumes:
+  postgres_data:
+    name: jewellery_postgres_data
+  nextcloud_db_data:
+    name: nextcloud_db_data
+  nextcloud_data:
+    name: nextcloud_data

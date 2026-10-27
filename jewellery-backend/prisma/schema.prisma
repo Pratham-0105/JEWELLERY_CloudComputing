@@ -2,11 +2,12 @@
 // Database: PostgreSQL
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -34,6 +35,7 @@ model GalleryItem {
   index       Int      // display order (01, 02, 03...)
   name        String   // e.g. "Mountain Ridge"
   subtitle    String   // e.g. "Handmade terrain"
+  imageUrl    String?  // showcase image URL or uploaded photo
   bgColor     String   @default("#d7d5cb") // background color of card
   darkPendant Boolean  @default(false)     // dark or light pendant variant
   isActive    Boolean  @default(true)
@@ -55,26 +57,105 @@ model Faq {
 }
 
 // ─────────────────────────────────────────────
+// Users & Authentication
+// ─────────────────────────────────────────────
+model User {
+  id        Int       @id @default(autoincrement())
+  email     String    @unique
+  name      String
+  phone     String?
+  password  String?   // Hashed password for email/password login
+  googleId  String?   @unique // For Google OAuth
+  otp       String?   // Temporary OTP for login
+  otpExpiry DateTime? // Expiry time for OTP
+  role      String    @default("CUSTOMER") // CUSTOMER or ADMIN
+  
+  addresses Address[]
+  orders    Order[]
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+// ─────────────────────────────────────────────
+// Addresses (Shipping/Billing)
+// ─────────────────────────────────────────────
+model Address {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+  
+  street      String
+  city        String
+  state       String
+  pincode     String
+  country     String   @default("India")
+  isDefault   Boolean  @default(false)
+
+  orders      Order[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────
 // Orders: customer pendant orders
 // ─────────────────────────────────────────────
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  IN_PRODUCTION
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
 model Order {
   id          Int         @id @default(autoincrement())
-  // Customer info
+  // Link to User (optional to support guest/legacy orders)
+  userId      Int?
+  user        User?       @relation(fields: [userId], references: [id])
+  
+  // Link to shipping address
+  addressId   Int?
+  address     Address?    @relation(fields: [addressId], references: [id])
+
+  // Legacy Customer info (keep for old orders without a user account)
   customerName  String
   customerEmail String
   customerPhone String?
-  // Pendant config
-  location    String      // location name chosen by customer
-  latitude    Float?      // optional GPS coords
-  longitude   Float?
-  engraving   String?     // optional engraving text
+  
+  // Pendant config & map design
+  location      String      // location name chosen by customer
+  latitude      Float?      // optional GPS coords
+  longitude     Float?
+  engraving     String?     // optional engraving text
+  mapStyle      String?     // e.g. "Silver Surface Relief", "Satellite", "Terrain"
+  mapZoom       Int?        // zoom level chosen on map (e.g. 13)
+  designImageUrl String?    // map tile / satellite terrain URL
+  previewImage  String?     // design preview URL or base64 data
+  
   // Product link
   productId   Int
   product     Product     @relation(fields: [productId], references: [id])
+  
+  // Direct shipping address snapshot
+  street        String?
+  city          String?
+  state         String?
+  pincode       String?
+  country       String?     @default("India")
+
+  // Payment details
+  paymentType   String      @default("COD") // "COD" | "UPI" | "CARD"
+  paymentStatus String      @default("PENDING") // "PENDING" | "PAID"
+  
   // Order status
-  status      String      @default("PENDING")
+  status      OrderStatus @default(PENDING)
   totalInr    Int         // final price in INR
   notes       String?     // internal admin notes
+  deckCardId  Int?        // Nextcloud Deck card ID (nullable)
+  
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 }

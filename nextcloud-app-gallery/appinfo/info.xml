@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>gallery</id>
+    <name>Gallery</name>
+    <summary>Atelier Showcase Manager &amp; Image Uploader</summary>
+    <description><![CDATA[Manage the live website gallery showcase. Upload new pendant photos, set display order, background colors, and publish bespoke pieces directly to the Terrain Jewellery store.]]></description>
+    <version>1.0.0</version>
+    <licence>agpl</licence>
+    <author>Terrain Jewellery Atelier</author>
+    <namespace>Gallery</namespace>
+    <category>multimedia</category>
+    <dependencies>
+        <nextcloud min-version="28" max-version="30"/>
+    </dependencies>
+    <navigations>
+        <navigation>
+            <name>Gallery</name>
+            <route>gallery.page.index</route>
+            <icon>gallery.svg</icon>
+            <order>12</order>
+        </navigation>
+    </navigations>
+</info>

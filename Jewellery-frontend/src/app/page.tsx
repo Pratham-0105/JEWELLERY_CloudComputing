@@ -36,6 +36,26 @@ export default function HomePage() {
       .catch(() => {
         // Keeps fallback products
       });
+      
+    // Handle redirect from login
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('openModal') === 'true') {
+        const pendingOrderStr = localStorage.getItem('pendingOrder');
+        if (pendingOrderStr) {
+          try {
+            const parsed = JSON.parse(pendingOrderStr);
+            setModalCustomData(parsed);
+            setConfiguratorOpen(true);
+            localStorage.removeItem('pendingOrder'); // Clear it
+            
+            // Remove the query param from URL cleanly
+            const newUrl = window.location.pathname;
+            window.history.replaceState({}, document.title, newUrl);
+          } catch (e) {}
+        }
+      }
+    }
   }, []);
 
   // Smooth scroll to the Customization section when clicking Proceed
